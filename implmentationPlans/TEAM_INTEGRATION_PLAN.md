@@ -284,20 +284,18 @@ All `4xx` / `5xx` errors (except FastAPI's built-in `422` validation array, or n
 
 | Parameter | Agreed Value | Notes |
 | --- | --- | --- |
-| **Compose Services** | `frontend`, `backend`, `db` | Exact three-container setup in root `docker-compose.yml` (do **not** use locally installed PostgreSQL) |
-| **Docker Network** | `campusfix-net` | Bridge network connecting all three services |
-| **Database Hostname (inside Docker)** | `db` | Backend **must** use `db`, **never** `localhost` |
-| **Database Name** | `campusfix` | Supplied via `POSTGRES_DB` |
-| **Internal Ports** | `frontend: 80`, `backend: 8000`, `db: 5432` | Container-internal listening ports |
-| **Host Ports (Default Local)** | `frontend: 80` *(or `3000` if port 80 busy)*, `backend: 8000`, `db: none` *(internal only; optional dev override `5432:5432`)* | Do not expose `db` port in production Compose |
-| **Named Volume** | `campusfix_pgdata` | Mounted at `/var/lib/postgresql/data` |
+| **Compose Services** | `frontend`, `backend` | **Exactly two** application services using published Docker Hub images (no `db` service, no PostgreSQL container/volume) |
+| **Docker Network** | `campusfix-net` | Bridge network connecting `frontend` and `backend` |
+| **Database Hostname (inside Docker)** | `host.docker.internal` | Connects to PostgreSQL installed on the **Windows host** (`host.docker.internal:5432`). **Never** use `localhost` or `127.0.0.1` inside the container |
+| **Database Name** | `campusfix` | Existing PostgreSQL database on Windows host |
+| **Internal Ports** | `frontend: 80`, `backend: 8000` | Container-internal listening ports |
+| **Host Ports (Default Local)** | `frontend: 80` *(or `3000` if port 80 busy)*, `backend: 8000` | Windows host PostgreSQL already uses `5432` |
 | **Backend Health Check** | `GET http://localhost:8000/health` | Must return HTTP `200` `{"status":"ok"}` |
-| **DB Health Check** | `pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}` | Backend uses `depends_on: db: condition: service_healthy` |
-| **Startup Command** | `docker compose up -d --build` | Local development and integration stack startup |
-| **PostgreSQL Image** | `postgres:16-alpine` | Official image used directly — **never** pushed to Docker Hub |
+| **Manual Update Commands** | `docker compose pull` && `docker compose up -d` | Pulls latest published images manually |
+| **PostgreSQL Policy** | Host Windows PostgreSQL only | **No** PostgreSQL Dockerfile, container, volume, or Docker Hub image |
 | **Docker Hub Backend Image** | `${DOCKERHUB_USERNAME}/campfix-backend` | Tags: `latest`, `<git-sha>` |
 | **Docker Hub Frontend Image** | `${DOCKERHUB_USERNAME}/campfix-frontend` | Tags: `latest`, `<git-sha>` |
-| **Deployment Policy** | Manual `docker pull` only | No SSH deploy, Watchtower, auto-pull, auto-restart, or remote deployment in GitHub Actions |
+| **Deployment Policy** | Manual `docker compose pull` only | No SSH deploy, Watchtower, auto-pull, auto-restart, or remote deployment in GitHub Actions |
 
 ### Required Environment Variable Names
 
@@ -306,7 +304,7 @@ All `4xx` / `5xx` errors (except FastAPI's built-in `422` validation array, or n
 | `POSTGRES_USER` | `db`, `backend` | PostgreSQL username |
 | `POSTGRES_PASSWORD` | `db`, `backend` | PostgreSQL password (never hardcoded) |
 | `POSTGRES_DB` | `db`, `backend` | Database name (`campusfix`) |
-| `DATABASE_URL` | `backend` | Full SQLAlchemy URL (e.g., `postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}`) |
+| `DATABASE_URL` | `backend` | Full SQLAlchemy URL pointing to Windows host PostgreSQL (`postgresql://postgres:YOUR_PASSWORD@host.docker.internal:5432/campusfix`) |
 | `JWT_SECRET_KEY` | `backend` | Secret key for signing HS256 JWT tokens |
 | `JWT_ALGORITHM` | `backend` | `HS256` |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `backend` | e.g., `60` |
@@ -363,7 +361,7 @@ CampusFix Version 1 is **complete** when **every** item below passes during live
 - [ ] Complete audit trail is recorded in `complaint_history` and reassignment preserves prior `assignments`.
 - [ ] Backend enforces JWT authentication and role-based + ownership permissions (verified with `401`/`403` tests).
 - [ ] Frontend uses strictly plain HTML, CSS, and JavaScript (no React or JS frameworks).
-- [ ] All three services (`frontend`, `backend`, `db`) start cleanly with `docker compose up`.
-- [ ] PostgreSQL data persists after container stop/restart.
+- [ ] Both application services (`frontend`, `backend`) run via Docker Compose using published images and connect to Windows host PostgreSQL (`host.docker.internal:5432`).
+- [ ] PostgreSQL data persists directly on the Windows host (no PostgreSQL container or Docker volume).
 - [ ] GitHub Actions automatically runs backend checks, builds both images, and publishes `campfix-backend` and `campfix-frontend` to Docker Hub (manual pull only — no automatic remote deployment).
 - [ ] Full end-to-end demo works smoothly in a web browser.

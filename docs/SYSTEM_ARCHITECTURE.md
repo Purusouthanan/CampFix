@@ -64,40 +64,42 @@ flowchart LR
 
 ## 3. Deployment Architecture
 
-CampusFix deploys as **three Docker containers** connected via a shared Docker Compose bridge network.
+CampusFix deploys as **two Docker application containers** (`frontend`, `backend`) on a shared Docker Compose bridge network, connecting to **PostgreSQL installed directly on the Windows host** (no PostgreSQL container, image, or Docker volume).
 
 ```mermaid
 flowchart TB
     Browser["External User Browser<br/>(http://localhost:80)"]
 
-    subgraph DockerHost["Docker Host (Docker Compose)"]
-        subgraph Network["Docker Bridge Network (campusfix-net)"]
-            FE["frontend container<br/>Nginx serving HTML/CSS/JS<br/>Port 80:80"]
-            BE["backend container<br/>FastAPI + Uvicorn<br/>Port 8000:8000"]
-            DB[("db container<br/>PostgreSQL<br/>Port 5432 (internal)")]
+    subgraph WindowsHost["Windows Host Machine"]
+        HostDB[("Local PostgreSQL<br/>Port 5432<br/>(Host Service)")]
+
+        subgraph DockerHost["Docker Desktop (Docker Compose)"]
+            subgraph Network["Docker Bridge Network (campusfix-net)"]
+                FE["frontend container<br/>campfix-frontend (Nginx)<br/>Port 80:80"]
+                BE["backend container<br/>campfix-backend (FastAPI)<br/>Port 8000:8000"]
+            end
         end
-        VOL[("Named Volume<br/>campusfix_pgdata")]
     end
 
     subgraph CICD["CI/CD Pipeline"]
-        GH["GitHub Repository"] --> GHA["GitHub Actions<br/>(Test + Build + Push)"]
+        GH["GitHub Repository"] --> GHA["GitHub Actions<br/>(SQLite Tests + Build + Push)"]
         GHA --> DH["Docker Hub<br/>campfix-frontend<br/>campfix-backend"]
     end
 
     Browser -->|"HTTP :80"| FE
     FE -->|"Proxy /api/* or Browser :8000"| BE
-    BE -->|"postgresql://...@db:5432/campusfix"| DB
-    DB --- VOL
-    DH -.->|"manual docker pull"| FE
-    DH -.->|"manual docker pull"| BE
+    BE -->|"postgresql://...@host.docker.internal:5432/campusfix"| HostDB
+    DH -.->|"manual docker compose pull"| FE
+    DH -.->|"manual docker compose pull"| BE
 ```
 
 ### Container Purposes
-| Container / Service | Base Image (Proposed) | Responsibility |
+| Container / Service | Image | Responsibility |
 | --- | --- | --- |
-| `frontend` | `nginx:alpine` | Serves static HTML, CSS, and JavaScript assets. Optionally reverse-proxies `/api/` requests to `http://backend:8000`. |
-| `backend` | `python:3.12-slim` | Runs FastAPI via Uvicorn, enforces JWT/RBAC, executes business rules, and talks to PostgreSQL via hostname `db`. |
-| `db` | `postgres:16-alpine` | Stores relational data (`users`, `complaints`, `categories`, `locations`, `assignments`, `complaint_history`) on persistent volume `campusfix_pgdata`. |
+| `frontend` | `DOCKERHUB_USERNAME/campfix-frontend` (`nginx:alpine`) | Serves static HTML, CSS, and JavaScript assets. Reverse-proxies `/api/` requests to `http://backend:8000/api/`. |
+| `backend` | `DOCKERHUB_USERNAME/campfix-backend` (`python:3.12-slim`) | Runs FastAPI via Uvicorn, enforces JWT/RBAC, executes business rules, and connects to Windows host PostgreSQL via `host.docker.internal:5432`. |
+
+> **Database Placement**: PostgreSQL runs **directly on the Windows host** (no `db` service, no PostgreSQL Dockerfile/image, and no PostgreSQL Docker volume).
 
 ---
 
@@ -494,15 +496,13 @@ Example `PATCH /api/v1/complaints/{id}/status` body (resolving):
 
 - **Frontend `Dockerfile`**: Copies static HTML, CSS, and JS files into `nginx:alpine` with a custom `nginx.conf` serving the SPA/multi-page static files on port `80` (and optionally proxying `/api/` to `http://backend:8000`).
 - **Backend `Dockerfile`**: Uses `python:3.12-slim`, installs `requirements.txt`, copies `app/`, runs `uvicorn app.main:app --host 0.0.0.0 --port 8000`.
-- **PostgreSQL Official Image**: Uses `postgres:16-alpine` directly configured via `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB`. Local host PostgreSQL is **not** used in Docker Compose, and the PostgreSQL image is **never** pushed to Docker Hub.
-- **Docker Compose**: Defines `frontend`, `backend`, and `db` on shared bridge network `campusfix-net`.
-- **Critical Networking Rule**: Inside the `backend` container, PostgreSQL **must** be accessed via the Docker Compose service hostname `db` (e.g., `postgresql://campusfix:password@db:5432/campusfix`), **never** `localhost`.
-- **Persistent Volume**: Named volume `campusfix_pgdata:/var/lib/postgresql/data` preserves data across container restarts/rebuilds.
+- **Two-Service Docker Compose**: Defines **only** `frontend` and `backend` using the published Docker Hub images (`DOCKERHUB_USERNAME/campfix-frontend`, `DOCKERHUB_USERNAME/campfix-backend`) on shared bridge network `campusfix-net`. **No `db` service, no PostgreSQL image, and no PostgreSQL Docker volume.**
+- **Host PostgreSQL Rule**: PostgreSQL runs directly on the Windows host. Inside the `backend` container, PostgreSQL **must** be accessed via **`host.docker.internal:5432`** (e.g., `DATABASE_URL=postgresql://postgres:YOUR_PASSWORD@host.docker.internal:5432/campusfix`), **never** `localhost` or `127.0.0.1`.
+- **Windows Host Requirements**: Host PostgreSQL must already be running, configured to accept connections from Docker Desktop (`listen_addresses` / `pg_hba.conf`), and permitted through Windows Firewall on port `5432` if needed.
 - **Health Checks**:
-  - `db`: `pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}`.
-  - `backend`: HTTP check against `http://localhost:8000/health` with `depends_on: db: condition: service_healthy`.
+  - `backend`: HTTP check against `http://localhost:8000/health`.
   - `frontend`: `depends_on: backend: condition: service_healthy`.
-- **Startup & Inspection**: Local development and integration use `docker compose up -d --build`. Inspect services, logs, and health with `docker compose ps` and `docker compose logs -f`. Normal restarts (`docker compose restart` / `docker compose down && docker compose up -d`) preserve `campusfix_pgdata`.
+- **Startup & Manual Updates**: Pull and run published images manually with `docker compose pull` and `docker compose up -d`. Inspect services and logs with `docker compose ps` and `docker compose logs -f`.
 - **Port Mapping**: `frontend` maps `80:80` (or `3000:80` if port 80 is busy), `backend` maps `8000:8000` for easy API/Swagger inspection during development, and `db` stays internal (or optionally mapped only in local dev overrides).
 
 ---
@@ -523,10 +523,10 @@ flowchart LR
 - **Image Names**:
   - `DOCKERHUB_USERNAME/campfix-backend` (tagged `:latest` and `:${github.sha}`)
   - `DOCKERHUB_USERNAME/campfix-frontend` (tagged `:latest` and `:${github.sha}`)
-- **PostgreSQL Image Policy**: Do **not** publish PostgreSQL to Docker Hub; Compose pulls the official `postgres:16-alpine` image directly.
+- **PostgreSQL Image Policy**: Do **not** run a PostgreSQL service container in CI and do **not** publish a PostgreSQL image to Docker Hub. Automated unit/API tests in CI run against **SQLite** (configured in `backend/tests/conftest.py`); PostgreSQL-specific checks (Alembic migrations and Postgres `CHECK`/partial-index behavior) are verified against local Windows PostgreSQL.
 - **Secrets Management**: Credentials stored exclusively in GitHub Repository Secrets (`DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`). Never hardcoded in YAML or source files.
 - **PR Safety**: Pull requests run checks and image builds **without** pushing to Docker Hub; pushes occur only on merges/pushes to `main`.
-- **No Automatic Deployment**: GitHub Actions only runs tests, builds images, and publishes them to Docker Hub. SSH deployment, Watchtower, automatic image pulling, automatic container restarts, and remote deployment are **not** implemented; updated images are pulled manually when needed.
+- **No Automatic Deployment**: GitHub Actions stops after publishing images to Docker Hub. SSH deployment, Watchtower, automatic image pulling, automatic container restarts, and remote deployment are **not** implemented; updated images are pulled manually (`docker compose pull && docker compose up -d`).
 
 ---
 
@@ -591,10 +591,10 @@ CampusFix/
 | --- | --- | --- | --- |
 | **Frontend** | Plain HTML, CSS, JavaScript | Zero build step, matches team constraint, lightweight Nginx serving, easy debugging. | Manual DOM updates and state handling take more care than component frameworks. |
 | **Backend Framework** | FastAPI | Automatic OpenAPI/Swagger docs, native Pydantic validation, fast development, clean Python typing. | Smaller ecosystem than Django out-of-the-box (no built-in admin panel—we build our own). |
-| **Database** | PostgreSQL | True relational integrity, partial unique indexes (one active assignment per complaint), production-like behavior. | Requires running a DB container rather than a single SQLite file. |
+| **Database** | PostgreSQL (Windows Host) | True relational integrity, partial unique indexes (one active assignment per complaint), production-like behavior. | Requires local PostgreSQL to be running and reachable via `host.docker.internal:5432` from Docker. |
 | **ORM** | SQLAlchemy | Mature Python ORM, parameterized queries (SQLi protection), clean transaction management. | Slightly steeper learning curve for complex joins compared to raw SQL. |
 | **Backend Pattern** | Layered (`routes`/`services`/`repositories`) | Clean separation for a 3-person team without microservice or DDD overhead. | Minor boilerplate for very simple CRUD endpoints. |
-| **Deployment** | Three Docker Containers (`frontend`, `backend`, `db`) | Mirrors real-world separation, easy local reproduction via Compose, independent image builds. | Slight RAM/disk overhead compared to running locally without Docker. |
+| **Deployment** | Two Docker Containers (`frontend`, `backend`) | Matches Expense Tracker workflow; keeps host DB simple and avoids managing DB volumes in Docker. | Developers must ensure Windows PostgreSQL is installed, running, and reachable from Docker Desktop. |
 | **CI/CD** | GitHub Actions → Docker Hub | Native to GitHub, free tier sufficient for academic project, industry-standard image workflow. | Requires configuring repository secrets accurately. |
 
 ### Open Technical Decisions for Team Approval

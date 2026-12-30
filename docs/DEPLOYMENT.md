@@ -1,152 +1,121 @@
-# CampusFix Deployment Guide (Docker Compose & Docker Hub)
+# CampusFix Deployment Guide (Two-Container Docker Compose & Host PostgreSQL)
 
-This guide covers running **CampusFix** locally with Docker Compose, running database migrations and seed data inside the container, inspecting logs, safely preserving PostgreSQL data, and manually pulling published Docker Hub images.
+This guide covers running **CampusFix** using **only two Docker application containers** (`frontend` and `backend`) connected to **PostgreSQL installed locally on your Windows host** (matching the Expense Tracker Docker architecture).
 
-> **No Automatic Deployment Policy**: GitHub Actions runs tests, validates Compose, builds images, and publishes `campfix-backend` and `campfix-frontend` to Docker Hub on merges/pushes to `main`. It does **not** SSH deploy, run Watchtower, auto-pull images, or auto-restart containers. Updated images are pulled **manually** when needed.
+> **Architecture Policy**:
+> - Only **two** Docker images are built and published:
+>   - `DOCKERHUB_USERNAME/campfix-frontend`
+>   - `DOCKERHUB_USERNAME/campfix-backend`
+> - **No PostgreSQL Docker container, image, `db` service, or Docker volume is used.**
+> - **No Automatic Deployment**: GitHub Actions stops after pushing images to Docker Hub. No SSH deployment, Watchtower, auto-pulling, or remote deployment.
 
 ---
 
 ## Prerequisites
 
-- **Docker Engine** with **Docker Compose v2+**
-- Verify installation:
-  ```bash
-  docker --version
-  docker compose version
-  docker info
-  ```
-- Available host ports: `80` (frontend, configurable via `FRONTEND_PORT`) and `8000` (backend, configurable via `BACKEND_PORT`).
+1. **PostgreSQL installed and running locally on Windows** (port `5432`) with database `campusfix` created.
+2. **Docker Desktop** with **Docker Compose v2+** running:
+   ```bash
+   docker --version
+   docker compose version
+   docker info
+   ```
+3. Available host ports: `80` (frontend, configurable via `FRONTEND_PORT`) and `8000` (backend, configurable via `BACKEND_PORT`).
 
 ---
 
-## 1. Local Docker Compose Setup
+## 1. Configure Windows Host PostgreSQL for Docker
 
-1. **Create your local `.env` file** from the root template:
-   ```bash
-   cp .env.example .env
-   ```
-   *(On Windows PowerShell: `Copy-Item .env.example .env`)*
+Because the FastAPI backend runs **inside Docker**, it **cannot** reach Windows PostgreSQL via `localhost` or `127.0.0.1`. It must connect via **`host.docker.internal:5432`**.
 
-2. **Edit `.env`** and set strong local values for:
-   - `POSTGRES_PASSWORD`
-   - `JWT_SECRET_KEY` (at least 32 random characters)
-   - `SEED_ADMIN_PASSWORD`
-
-   > **Important**: Never commit `.env` to Git. Keep `DATABASE_URL` pointing to hostname **`db`** inside Docker Compose (not `localhost`).
-
-   *If port `80` is already in use on your machine*, set `FRONTEND_PORT=3000` in `.env`.
-
-3. **Build and start all three containers** (`db`, `backend`, `frontend`):
-   ```bash
-   docker compose up -d --build
-   ```
-
-4. **Check service health and status**:
-   ```bash
-   docker compose ps
-   ```
-   Wait until `db`, `backend`, and `frontend` all report `(healthy)`.
-
-5. **Run database migrations and seed initial data** inside the `backend` container:
-   ```bash
-   docker compose exec backend alembic upgrade head
-   docker compose exec backend python -m scripts.seed
-   ```
-   The seed script is idempotent and populates default categories, campus locations, and the initial Administrator account (if `SEED_ADMIN_PASSWORD` is non-empty).
-
-6. **Open the application**:
-   - **Frontend (Nginx)**: `http://localhost` *(or `http://localhost:3000` if `FRONTEND_PORT=3000`)*
-   - **Backend Health Check**: `http://localhost:8000/health` → `{"status":"ok"}`
-   - **Swagger API Docs**: `http://localhost:8000/docs`
-
-> **Frontend Live API Note**: `frontend/js/config.js` defaults to `USE_MOCK: true` and `API_BASE_URL: "http://localhost:8000/api/v1"`. To use the live backend through the Nginx reverse proxy (`/api/` → `http://backend:8000/api/`), set `USE_MOCK: false` and `API_BASE_URL: "/api/v1"` in `frontend/js/config.js` and rebuild the frontend image (`docker compose up -d --build frontend`).
+1. **Ensure PostgreSQL listens on Docker connections** (`postgresql.conf`):
+   - Set `listen_addresses = '*'` (or include the Docker virtual adapter address).
+2. **Allow password auth from Docker Desktop subnet** (`pg_hba.conf`):
+   - Add an entry allowing the Docker subnet (e.g., `host all all 172.16.0.0/12 md5` or `scram-sha-256`, matching your Postgres version).
+3. **Restart the Windows PostgreSQL service** after editing those files.
+4. **Windows Firewall**: If connection times out, add an Inbound Rule allowing TCP port `5432` from Docker Desktop's virtual network.
 
 ---
 
-## 2. Inspecting Logs, Restarting & Stopping Safely
+## 2. Configure Root `.env`
 
-- **View live logs**:
-  ```bash
-  docker compose logs -f
-  docker compose logs -f backend
-  ```
-- **Restart services** (preserves all database data):
-  ```bash
-  docker compose restart
-  ```
-- **Stop containers safely** (preserves named volume `campusfix_pgdata`):
-  ```bash
-  docker compose down
-  ```
-- **Start back up later**:
-  ```bash
-  docker compose up -d
-  ```
-
-> **Warning — Data Persistence**: Never pass `-v` to `docker compose down` unless you intentionally want to **permanently delete** the `campusfix_pgdata` PostgreSQL volume and all stored complaints/users.
+1. Create `.env` from `.env.example` at the repository root:
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+2. Set your local values (never commit `.env` to Git):
+   ```env
+   DOCKERHUB_USERNAME=your_dockerhub_username
+   DATABASE_URL=postgresql://postgres:YOUR_PASSWORD@host.docker.internal:5432/campusfix
+   JWT_SECRET_KEY=YOUR_LONG_RANDOM_SECRET_AT_LEAST_32_CHARS
+   JWT_ALGORITHM=HS256
+   ACCESS_TOKEN_EXPIRE_MINUTES=60
+   CORS_ORIGINS=http://localhost,http://localhost:3000,http://127.0.0.1:5500
+   SEED_ADMIN_EMAIL=admin@campusfix.edu
+   SEED_ADMIN_PASSWORD=YOUR_ADMIN_PASSWORD
+   SEED_ADMIN_NAME=Campus Administrator
+   FRONTEND_PORT=80
+   BACKEND_PORT=8000
+   ```
+   > Use `host.docker.internal`, **never** `localhost` or `127.0.0.1`, inside the backend container.
 
 ---
 
-## 3. Manual Docker Hub Image Pulling
+## 3. Pull & Run the Two Published Images
 
-CI/CD publishes only the application images (PostgreSQL always uses the official `postgres:16-alpine` image directly):
+The root `docker-compose.yml` references the published Docker Hub images (`campfix-frontend`, `campfix-backend`) and defines **exactly two services** (`frontend`, `backend`).
 
-- `<DOCKERHUB_USERNAME>/campfix-backend:latest` (and `:<git-sha>`)
-- `<DOCKERHUB_USERNAME>/campfix-frontend:latest` (and `:<git-sha>`)
-
-To manually pull the latest published images:
 ```bash
-docker pull <DOCKERHUB_USERNAME>/campfix-backend:latest
-docker pull <DOCKERHUB_USERNAME>/campfix-frontend:latest
+docker compose pull
+docker compose up -d
 ```
 
-To pull a specific immutable build by commit SHA:
+Check status, health, and logs:
 ```bash
-docker pull <DOCKERHUB_USERNAME>/campfix-backend:<git-sha>
-docker pull <DOCKERHUB_USERNAME>/campfix-frontend:<git-sha>
+docker compose ps
+docker compose logs -f backend
+docker compose logs -f frontend
+```
+
+Run migrations & idempotent seeding (against your Windows host PostgreSQL) when setting up a fresh DB:
+```bash
+docker compose exec backend alembic upgrade head
+docker compose exec backend python -m scripts.seed
+```
+
+Open the application:
+- **Frontend (Nginx)**: `http://localhost` *(or `http://localhost:3000` if `FRONTEND_PORT=3000`)*
+- **Backend Health Check**: `http://localhost:8000/health`
+- **Swagger API Docs**: `http://localhost:8000/docs`
+
+To stop containers safely (your Windows host PostgreSQL data is unaffected):
+```bash
+docker compose down
 ```
 
 ---
 
-## 4. CI/CD & Required GitHub Secrets
+## 4. GitHub Actions CI/CD (No PostgreSQL Service Container)
 
 Workflow file: `.github/workflows/ci-cd.yml`
 
 | Event | What Runs |
 | --- | --- |
-| **Pull Request → `main`** | Installs backend deps, runs `alembic upgrade head` and `pytest` against `postgres:16-alpine`, validates `docker-compose.yml`, and builds both Docker images **without pushing**. |
-| **Push / Merge → `main`** | Runs all CI checks above, then logs into Docker Hub and pushes `:latest` and `:<git-sha>` tags for `campfix-backend` and `campfix-frontend`. |
+| **Pull Request → `main`** | Runs backend `pytest` suite against **SQLite** (no Postgres container in CI), validates Compose, builds `campfix-backend` and `campfix-frontend` **without pushing**. |
+| **Push / Merge → `main`** | Runs all checks above, authenticates using `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN`, and pushes `:latest` and `:<git-sha>` tags for both images. **Stops after publishing.** |
 
-Required GitHub Repository Secrets (**Settings → Secrets and variables → Actions**):
-- `DOCKERHUB_USERNAME` — Purusouthanan's Docker Hub username
-- `DOCKERHUB_TOKEN` — Docker Hub Access Token with Read/Write scope *(never use an account password)*
-
----
-
-## 5. Optional Local PostgreSQL GUI Access
-
-`db` intentionally does **not** publish port `5432` in `docker-compose.yml` so PostgreSQL stays private inside the `campusfix-net` bridge network. If you temporarily need to connect a local DB GUI (such as DBeaver or pgAdmin), create an untracked `docker-compose.override.yml` locally:
-
-```yaml
-services:
-  db:
-    ports:
-      - "127.0.0.1:5432:5432"
-```
-
-Then run `docker compose up -d db`. Remove the override file when finished debugging.
+**Test Coverage Split**:
+- **Runs in CI (SQLite via `backend/tests/conftest.py`)**: Auth, JWT, RBAC, complaint CRUD/filtering, assignment/reassignment logic, status transitions, and dashboard stats.
+- **Requires Local Windows PostgreSQL**: `alembic upgrade head`, PostgreSQL `CHECK` constraints, and PostgreSQL partial unique index verification (`uq_active_assignment_per_complaint`).
 
 ---
 
-## 6. Troubleshooting
+## 5. Troubleshooting
 
 | Symptom | Cause / Fix |
 | --- | --- |
-| Port `80` already allocated | Set `FRONTEND_PORT=3000` in `.env` and restart with `docker compose up -d`. |
-| `host not found in upstream "backend"` | Occurs only if running the frontend container standalone outside Compose. Start the full stack via `docker compose up -d`. |
-| `backend` cannot connect to DB | Ensure `DATABASE_URL` uses hostname `db` (not `localhost`) and `db` is `(healthy)` in `docker compose ps`. |
-| PostgreSQL ignores changed `POSTGRES_PASSWORD` | Official Postgres only reads `POSTGRES_PASSWORD` when initializing an empty volume. Reset only if wiping local test data is intended (`docker compose down -v`). |
-| Browser `404` on `/api/v1/...` | Confirm `nginx.conf` proxies `location /api/` to `http://backend:8000/api/` and `frontend/js/config.js` uses `API_BASE_URL: "/api/v1"`. |
-| CORS error when bypassing Nginx | Add the exact browser origin (e.g., `http://localhost:3000`) to `CORS_ORIGINS` in `.env`. |
-| `unauthorized: incorrect username or password` in CI | Regenerate Docker Hub Access Token (Read/Write) and update `DOCKERHUB_TOKEN` in GitHub Secrets. |
-| `422` error logging in as `admin@campusfix.local` | FastAPI's `email-validator` rejects reserved `.local` domains. Use a standard domain such as `admin@campusfix.edu` for `SEED_ADMIN_EMAIL`. |
+| `connection refused` to `host.docker.internal:5432` | Confirm Windows PostgreSQL service is running, `listen_addresses = '*'`, `pg_hba.conf` allows Docker Desktop subnet, and Windows Firewall allows TCP `5432`. |
+| Backend tries to reach `localhost:5432` | Update `DATABASE_URL` in root `.env` to use `host.docker.internal:5432`. |
+| Port `80` already allocated | Set `FRONTEND_PORT=3000` in `.env` and run `docker compose up -d`. |
+| `unauthorized` in GitHub Actions push | Regenerate Docker Hub Access Token (Read/Write) and update `DOCKERHUB_TOKEN` secret. |
+| `422` logging in as `.local` email | Use a standard domain like `admin@campusfix.edu` for `SEED_ADMIN_EMAIL`. |

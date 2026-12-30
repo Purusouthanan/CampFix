@@ -9,7 +9,10 @@
 | **Do NOT Modify Directly** | `backend/app/**`, `backend/alembic/**`, `frontend/index.html`, `frontend/css/**`, `frontend/js/**` |
 | **Source of Truth** | [PRD.md](../docs/PRD.md) · [SYSTEM_ARCHITECTURE.md](../docs/SYSTEM_ARCHITECTURE.md) · [TEAM_INTEGRATION_PLAN.md](./TEAM_INTEGRATION_PLAN.md) |
 
-> **Credentials Rule**: Docker Hub images publish to **Purusouthanan's** Docker Hub account (`DOCKERHUB_USERNAME/campfix-backend` and `DOCKERHUB_USERNAME/campfix-frontend`). Purusouthanan creates the Docker Hub Access Token and adds `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` to **GitHub Repository Secrets**. **Never request, hardcode, commit, or print passwords or tokens.** Do **not** publish PostgreSQL to Docker Hub — Compose uses `postgres:16-alpine` directly.
+> **Credentials & Architecture Rule**:
+> - We build and publish **exactly two** Docker images to **Purusouthanan's** Docker Hub account: `DOCKERHUB_USERNAME/campfix-backend` and `DOCKERHUB_USERNAME/campfix-frontend`.
+> - **No PostgreSQL Docker container, image, Dockerfile, `db` service, or Docker volume.** PostgreSQL runs **locally on the Windows host** and the backend container connects via **`host.docker.internal:5432`** (never `localhost` or `127.0.0.1`).
+> - Purusouthanan adds `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` to **GitHub Repository Secrets**. **Never request, hardcode, commit, or print passwords or tokens.**
 
 ---
 
@@ -126,42 +129,42 @@
 
 ---
 
-## Phase 5: Configure PostgreSQL Container
+## Phase 5: Configure Windows Host PostgreSQL Connectivity
 
-1. **Objective**: Define the `db` service using the official PostgreSQL image with environment-driven credentials — do **not** use locally installed PostgreSQL.
+1. **Objective**: Prepare the locally installed Windows PostgreSQL database to accept connections from the Dockerized FastAPI backend (matching the Expense Tracker architecture). **Do not create a PostgreSQL container, image, or Docker volume.**
 2. **Exact Implementation Tasks**:
-   - Use `postgres:16-alpine` directly (do **not** build or push a custom PostgreSQL image to Docker Hub).
-   - Pass `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB` via environment variables (no hardcoded passwords).
-   - Do **not** expose `5432:5432` in the main production Compose config (keep DB reachable only inside `campusfix-net`). *(If local DB GUI debugging is needed, document an optional override command.)*
-3. **Files to Create / Modify**: `db` service section in `docker-compose.yml`.
-4. **Commands to Execute**: *(Validated in Phase 6)*
-5. **Expected Output**: Official PostgreSQL container configured cleanly without exposed public DB port.
-6. **Testing Procedure**: Verify `docker compose config` shows `db` using env var substitution and no hardcoded password.
-7. **Common Errors & Troubleshooting**: PostgreSQL ignores changed `POSTGRES_PASSWORD` if an old volume already exists (`docker volume rm` resets only when intentionally wiping local test data).
-8. **Definition of Done**: `db` service uses `postgres:16-alpine` and env vars only.
-9. **Git Commit Milestone**: *(Committed with Phase 6 Compose milestone)*
+   - Confirm PostgreSQL is running locally on Windows port `5432` with database `campusfix` created.
+   - Configure `postgresql.conf` (`listen_addresses = '*'`) and `pg_hba.conf` to accept password authentication from Docker Desktop's virtual subnet (e.g., `172.16.0.0/12`).
+   - Restart the Windows PostgreSQL service after configuration changes.
+   - Verify Windows Firewall allows inbound TCP port `5432` from Docker Desktop if connections time out.
+3. **Files to Create / Modify**: None (host PostgreSQL configuration only).
+4. **Commands to Execute**: Confirm `DATABASE_URL` in root `.env` uses `host.docker.internal:5432`.
+5. **Expected Output**: Host PostgreSQL accepts connections from the `backend` container via `host.docker.internal:5432`.
+6. **Testing Procedure**: Verified during Phase 10 container integration.
+7. **Common Errors & Troubleshooting**: `connection refused` → verify PostgreSQL service is running, `listen_addresses = '*'`, `pg_hba.conf`, and Windows Firewall rules.
+8. **Definition of Done**: No `db` service in Compose; Windows host PostgreSQL reachable from Docker Desktop.
+9. **Git Commit Milestone**: *(Host setup; documented in Phase 14)*
 
 ---
 
-## Phase 6: Create Docker Compose
+## Phase 6: Create Docker Compose (Two Services Only)
 
-1. **Objective**: Orchestrate all three services (`frontend`, `backend`, `db`) in a single root `docker-compose.yml`.
+1. **Objective**: Orchestrate **exactly two** services (`frontend`, `backend`) in root `docker-compose.yml` referencing the published Docker Hub images (`DOCKERHUB_USERNAME/campfix-frontend`, `DOCKERHUB_USERNAME/campfix-backend`).
 2. **Exact Implementation Tasks**:
-   - Define services: `db`, `backend`, `frontend`.
-   - `backend` builds from `./backend`, maps `8000:8000`, receives `DATABASE_URL` pointing to hostname **`db`** (`postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}`), **never `localhost`**.
-   - `frontend` builds from `./frontend`, maps `80:80` *(or configurable `${FRONTEND_PORT:-80}:80` if port 80 is busy on a teammate's laptop)*.
-   - Connect all services to `campusfix-net` and declare named volume `campusfix_pgdata`.
-   - Set `restart: unless-stopped` on all services.
+   - Define **only** `frontend` and `backend` — **do NOT include a `db` service or PostgreSQL volume.**
+   - `backend`: image `${DOCKERHUB_USERNAME}/campfix-backend:latest`, maps `8000:8000`, receives `DATABASE_URL` from root `.env` pointing to **`host.docker.internal:5432`** (never `localhost` or `127.0.0.1`).
+   - `frontend`: image `${DOCKERHUB_USERNAME}/campfix-frontend:latest`, maps `${FRONTEND_PORT:-80}:80`, depends on `backend` healthy.
+   - Connect both services to `campusfix-net` and set `restart: unless-stopped`.
 3. **Files to Create**: `docker-compose.yml`.
 4. **Commands to Execute**:
    ```bash
    docker compose config
    ```
-5. **Expected Output**: Validated Compose YAML with zero syntax warnings.
-6. **Testing Procedure**: Run `docker compose config` and verify all three services, network, and volume resolve correctly.
-7. **Common Errors & Troubleshooting**: YAML indentation errors; forgetting that `backend` must use `@db:5432` instead of `@localhost:5432`.
-8. **Definition of Done**: `docker-compose.yml` passes `docker compose config`.
-9. **Git Commit Milestone**: `chore(docker): create docker-compose.yml for frontend, backend, and db`
+5. **Expected Output**: Validated two-service Compose YAML with zero syntax warnings and no `db` service.
+6. **Testing Procedure**: Run `docker compose config` and verify only `frontend` and `backend` exist.
+7. **Common Errors & Troubleshooting**: Using `@localhost:5432` or `@127.0.0.1:5432` inside the container instead of `@host.docker.internal:5432`.
+8. **Definition of Done**: `docker-compose.yml` passes `docker compose config` with exactly 2 services.
+9. **Git Commit Milestone**: `chore(docker): configure two-service docker-compose.yml with host PostgreSQL`
 
 ---
 
@@ -184,76 +187,69 @@
 
 ---
 
-## Phase 8: Configure Docker Networking & Persistent Volumes
+## Phase 8: Configure Docker Networking (No DB Volume)
 
-1. **Objective**: Guarantee isolated service-to-service communication and durable PostgreSQL storage across restarts.
+1. **Objective**: Ensure clean container-to-container (`frontend` → `backend`) and container-to-host (`backend` → `host.docker.internal:5432`) networking.
 2. **Exact Implementation Tasks**:
-   - Confirm all 3 services join the named bridge network `campusfix-net`.
-   - Confirm `db` mounts `campusfix_pgdata:/var/lib/postgresql/data`.
-   - Verify no unnecessary host ports are published for `db`.
-3. **Files to Create / Modify**: `docker-compose.yml` (verify `networks:` and `volumes:` sections).
+   - Confirm both `frontend` and `backend` join the named bridge network `campusfix-net`.
+   - Confirm **no** PostgreSQL Docker volume is defined (all database records persist on the Windows host PostgreSQL).
+3. **Files to Create / Modify**: `docker-compose.yml`.
 4. **Commands to Execute**:
    ```bash
    docker network ls | grep campusfix
-   docker volume ls | grep campusfix
    ```
-5. **Expected Output**: `campusfix-net` and `campusfix_pgdata` exist when Compose stack runs.
-6. **Testing Procedure**: Create a test complaint in Phase 10, run `docker compose down`, then `docker compose up -d`, and confirm the complaint still exists!
-7. **Common Errors & Troubleshooting**: Using `docker compose down -v` **deletes** the named volume—document clearly in deployment guide never to pass `-v` unless resetting data intentionally.
-8. **Definition of Done**: Data survives `docker compose down && docker compose up -d`.
+5. **Expected Output**: `campusfix-net` exists; no `db` container or DB volume created.
+6. **Testing Procedure**: Create a test complaint in Phase 10, run `docker compose down && docker compose up -d`, and confirm the complaint persists in host PostgreSQL.
+7. **Common Errors & Troubleshooting**: Forgetting `host.docker.internal` on Linux hosts requires `extra_hosts: ["host.docker.internal:host-gateway"]` (Windows Docker Desktop provides it automatically).
+8. **Definition of Done**: Both services communicate on `campusfix-net` and `backend` reaches host PostgreSQL.
 9. **Git Commit Milestone**: *(Refinements committed to `feature/docker-cicd`)*
 
 ---
 
 ## Phase 9: Implement Health Checks & Startup Dependencies
 
-1. **Objective**: Prevent `backend` from crashing on startup while PostgreSQL is still initializing.
+1. **Objective**: Ensure `frontend` starts only after `backend` is healthy.
 2. **Exact Implementation Tasks**:
-   - Add `db` health check:
-     `test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]` (`interval: 5s`, `timeout: 5s`, `retries: 5`).
-   - Add `backend` dependency:
-     `depends_on: { db: { condition: service_healthy } }`.
-   - Add `backend` health check using Python stdlib (`python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"` — works even without `curl` in `python:3.12-slim`!).
+   - Add `backend` health check using Python stdlib (`python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"`).
    - Add `frontend` dependency: `depends_on: { backend: { condition: service_healthy } }`.
+   - Confirm Windows host PostgreSQL is already running before starting Compose.
 3. **Files to Create / Modify**: `docker-compose.yml`.
 4. **Commands to Execute**:
    ```bash
-   docker compose up -d --build
+   docker compose pull
+   docker compose up -d
    docker compose ps
    ```
-5. **Expected Output**: `db` shows `(healthy)`, `backend` shows `(healthy)`, `frontend` shows `Up`.
-6. **Testing Procedure**: Wipe and restart stack (`docker compose down && docker compose up -d`) and confirm `backend` waits cleanly for `db` without connection-refused crash loops.
-7. **Common Errors & Troubleshooting**: Calling `curl` inside `python:3.12-slim` fails because `curl` is not installed by default—use Python `urllib.request` instead.
-8. **Definition of Done**: Zero startup race conditions; all health checks report `healthy`.
+5. **Expected Output**: `backend` reports `(healthy)`, `frontend` reports `(healthy)` / `Up`.
+6. **Testing Procedure**: Restart stack (`docker compose down && docker compose up -d`) and verify `backend` connects cleanly to host PostgreSQL.
+7. **Common Errors & Troubleshooting**: Calling `curl` inside `python:3.12-slim` fails because `curl` is not installed — use Python `urllib.request`.
+8. **Definition of Done**: Health checks report `healthy` cleanly.
 9. **Git Commit Milestone**: `chore(docker): add health checks and startup dependency ordering`
 
 ---
 
-## Phase 10: Test All Three Containers Together
+## Phase 10: Test Both Containers with Host PostgreSQL
 
-1. **Objective**: Verify complete end-to-end containerized execution across browser, Nginx, FastAPI, and PostgreSQL.
+1. **Objective**: Verify end-to-end execution across browser, Nginx (`frontend`), FastAPI (`backend`), and Windows host PostgreSQL.
 2. **Exact Implementation Tasks**:
-   - Wait for both `feature/backend` and `feature/frontend` to be merged into `main`, then merge latest `main` into `feature/docker-cicd`.
-   - Build and boot the full stack.
-   - Run database migrations and seed script inside the running backend container.
+   - Ensure Windows host PostgreSQL is running and migrated (`alembic upgrade head`).
+   - Pull and start both containers via `docker compose pull && docker compose up -d`.
    - Verify browser flows across all 3 roles (Student submit → Admin assign → Staff progress & resolve → Student track).
-   - Verify persistence after container restart.
 3. **Files to Create / Modify**: Fixes only to Docker/Nginx/Compose configs if integration reveals any issues.
 4. **Commands to Execute**:
    ```bash
-   docker compose up -d --build
-   docker compose exec backend alembic upgrade head
-   docker compose exec backend python -m scripts.seed
+   docker compose pull
+   docker compose up -d
    docker compose ps
    docker compose logs -f backend
    ```
-5. **Expected Output**: App fully usable at `http://localhost` (or `http://localhost:3000`); Swagger accessible at `http://localhost:8000/docs`; all services healthy (`db`, `backend`, `frontend`).
-6. **Testing Procedure**: Complete a full complaint lifecycle in the browser, run `docker compose restart`, inspect `docker compose ps` and `docker compose logs`, refresh page, and confirm complaint and history persist inside `campusfix_pgdata`.
+5. **Expected Output**: App usable at `http://localhost` (or `http://localhost:3000`); Swagger at `http://localhost:8000/docs`; both services healthy.
+6. **Testing Procedure**: Complete a full complaint lifecycle in the browser, run `docker compose restart`, refresh page, and confirm data persists in Windows host PostgreSQL.
 7. **Common Errors & Troubleshooting**:
    - Browser `404` on `/api/v1/...` → check trailing slash alignment in `nginx.conf` (`proxy_pass http://backend:8000/api/;`).
-   - CORS error (if bypassing Nginx proxy) → verify `CORS_ORIGINS` includes exact browser origin.
-8. **Definition of Done**: **Checkpoint CP-6 complete** — all three containers run harmoniously with persistent DB.
-9. **Git Commit Milestone**: `test(docker): verify full three-container stack and persistence`
+   - DB connection refused → re-check `host.docker.internal:5432`, `pg_hba.conf`, and Windows Firewall.
+8. **Definition of Done**: **Checkpoint CP-6 complete** — both containers run cleanly against host PostgreSQL.
+9. **Git Commit Milestone**: `test(docker): verify two-container stack with Windows host PostgreSQL`
 
 ---
 
@@ -264,7 +260,7 @@
    - Confirm with **Purusouthanan** (repository & Docker Hub account owner) that these existing repositories are ready:
      - `DOCKERHUB_USERNAME/campfix-backend`
      - `DOCKERHUB_USERNAME/campfix-frontend`
-   - Do **not** create or push a PostgreSQL repository on Docker Hub (use official `postgres:16-alpine`).
+   - Do **not** create or push a PostgreSQL repository on Docker Hub.
    - Confirm Purusouthanan has added GitHub Repository Secrets:
      - `DOCKERHUB_USERNAME`
      - `DOCKERHUB_TOKEN` (Docker Hub Access Token, **never** account password)
@@ -284,7 +280,7 @@
 2. **Exact Implementation Tasks**:
    - Create `.github/workflows/ci-cd.yml` with clear jobs:
      - **Trigger**: `push` to `main` and `pull_request` targeting `main`.
-     - **Job 1 (`backend-test`)**: Checkout repo → Set up Python 3.12 → Install `backend/requirements.txt` → Run `pytest` inside `backend/` (spin up a `postgres:16-alpine` GitHub Actions `services:` container if tests require Postgres).
+     - **Job 1 (`backend-test`)**: Checkout repo → Set up Python 3.12 → Install `backend/requirements.txt` → Run `pytest` inside `backend/` using **SQLite** (configured in `backend/tests/conftest.py` — **no PostgreSQL service container in CI**). Document clearly that PostgreSQL-specific checks (`alembic upgrade head`, `CHECK` constraints, partial unique index) are verified against local Windows PostgreSQL.
      - **Job 2 (`build-and-push`)**: `needs: backend-test` → Checkout repo → Set up Docker Buildx → Build `backend` and `frontend` images.
        - **Login & Push step**: gated with `if: github.event_name == 'push' && github.ref == 'refs/heads/main'` using `docker/login-action` with `${{ secrets.DOCKERHUB_USERNAME }}` and `${{ secrets.DOCKERHUB_TOKEN }}`.
        - Tag and push:
@@ -335,9 +331,9 @@
 2. **Exact Implementation Tasks**:
    - Create `docs/DEPLOYMENT.md` (or add a dedicated Deployment section via PR to root `README.md` in coordination with Purusouthanan) covering:
      - Prerequisites (Docker Engine + Compose v2).
-     - **Local Docker Compose development**: `cp .env.example .env`, edit secrets, `docker compose up -d --build`, run migrations & seed inside `backend` container, inspect with `docker compose ps` and `docker compose logs -f`.
-     - **Manual Docker Hub image pulling** (separate from local `--build` dev): `docker pull <DOCKERHUB_USERNAME>/campfix-backend:latest` and `docker pull <DOCKERHUB_USERNAME>/campfix-frontend:latest` (no Watchtower, SSH, or auto-deploy).
-     - Updating containers & stopping safely (`docker compose restart` / `docker compose down` preserves `campusfix_pgdata`; never pass `-v` unless intentionally resetting data).
+     - **Manual Docker Hub image pulling**: `docker compose pull` && `docker compose up -d` (no Watchtower, SSH, or auto-deploy).
+     - **Windows host PostgreSQL setup**: `listen_addresses`, `pg_hba.conf`, Windows Firewall port `5432`, and `host.docker.internal:5432`.
+     - Updating containers & stopping safely (`docker compose down` never affects Windows host PostgreSQL data).
 3. **Files to Create / Modify**: `docs/DEPLOYMENT.md` (and PR suggestion for root `README.md`).
 4. **Commands to Execute**: Test every documented command once from scratch.
 5. **Expected Output**: Any team member or evaluator can deploy CampusFix in under 5 minutes by following the guide.

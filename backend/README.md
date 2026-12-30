@@ -42,4 +42,4 @@ By default, tests run against an isolated local SQLite test database (`test_camp
 
 ## Docker Compose Note
 
-Inside the `backend` Docker container, `DATABASE_URL` must use the Compose service hostname **`db`** (e.g., `postgresql+psycopg2://campusfix:<password>@db:5432/campusfix`), never `localhost`.
+Inside the `backend` Docker container, `DATABASE_URL` must connect to your locally installed Windows host PostgreSQL using **`host.docker.internal`** (e.g., `postgresql+psycopg2://postgres:<password>@host.docker.internal:5432/campusfix`), never `localhost` or `127.0.0.1`.
