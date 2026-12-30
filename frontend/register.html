@@ -37,6 +37,14 @@
         </div>
 
         <div class="form-group">
+          <label class="form-label" for="account_type">Account Type</label>
+          <select id="account_type" class="form-control" required>
+            <option value="Student">Student</option>
+            <option value="Faculty">Faculty</option>
+          </select>
+        </div>
+
+        <div class="form-group">
           <label class="form-label" for="department">Department (optional)</label>
           <input type="text" id="department" class="form-control" placeholder="e.g. Computer Science" />
         </div>
@@ -123,6 +131,8 @@
           department: department || null,
           password,
         });
+        const accountType = document.getElementById("account_type").value;
+        saveUserDisplayLabel(email, accountType);
         setAlert(alertEl, "Account created! Redirecting to sign in...", "success");
         setTimeout(() => {
           window.location.href = "login.html";

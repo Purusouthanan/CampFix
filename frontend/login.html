@@ -51,6 +51,15 @@
           <div class="form-error" id="err-password"></div>
         </div>
 
+        <div class="form-group">
+          <label class="form-label" for="account_type">Display Role (for Student / Faculty)</label>
+          <select id="account_type" class="form-control">
+            <option value="">Auto (use saved setting)</option>
+            <option value="Student">Student</option>
+            <option value="Faculty">Faculty</option>
+          </select>
+        </div>
+
         <button type="submit" class="btn btn-primary btn-block mt-2" id="login-submit">
           Sign In
         </button>
@@ -64,7 +73,8 @@
         <strong>Demo Mode Accounts (any password accepted):</strong>
         <ul>
           <li>Student: <code>ananya.sharma@college.edu</code></li>
-          <li>Admin: <code>admin@college.edu</code></li>
+          <li>Faculty: <code>karthik.menon@college.edu</code></li>
+          <li>Administrator: <code>admin@college.edu</code></li>
           <li>Staff: <code>ramesh.k@college.edu</code></li>
         </ul>
       </div>
@@ -116,6 +126,10 @@
 
       try {
         const user = await loginUser(email, password);
+        const selectedLabel = document.getElementById("account_type").value;
+        if (user.role === "student_faculty" && selectedLabel) {
+          saveUserDisplayLabel(user.email, selectedLabel);
+        }
         redirectByRole(user.role);
       } catch (err) {
         setAlert(alertEl, err.message, "error");
