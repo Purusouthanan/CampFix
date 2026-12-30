@@ -406,7 +406,7 @@ Version 1 of CampusFix is considered **complete and ready for demonstration** wh
 - [ ] Reassignment preserves prior assignment rows and complaint history shows the complete audit trail.
 - [ ] Frontend uses **only** plain HTML, CSS, and JavaScript (no React or JS frameworks).
 - [ ] Entire stack runs cleanly via `docker compose up` with persistent PostgreSQL data across restarts.
-- [ ] GitHub Actions pipeline builds and pushes `campusfix-backend` and `campusfix-frontend` images to Docker Hub.
+- [ ] GitHub Actions pipeline builds and pushes `campfix-backend` and `campfix-frontend` images to Docker Hub (no automatic remote deployment).
 - [ ] Automated backend tests cover authentication, RBAC, complaint creation, assignment, and lifecycle transition validation.
 
 ---
