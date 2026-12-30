@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Submit Complaint – CampusFix</title>
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
+  <link rel="stylesheet" href="css/variables.css" />
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/components.css" />
+  <link rel="stylesheet" href="css/pages.css" />
+</head>
+<body>
+  <div id="navbar-root"></div>
+
+  <main class="container">
+    <div class="form-card-narrow">
+      <a href="student-dashboard.html" class="back-link">&larr; Back to My Complaints</a>
+
+      <section class="card">
+        <h1 class="page-title mb-3">Submit a Maintenance Complaint</h1>
+        <div class="alert alert-info">
+          New complaints start as <strong>Pending</strong> and are reviewed by Campus Administration.
+        </div>
+
+        <div id="form-alert" class="alert hidden" role="alert"></div>
+
+        <form id="complaint-form" novalidate>
+          <div class="form-group">
+            <label class="form-label" for="title">Complaint Title</label>
+            <input
+              type="text"
+              id="title"
+              class="form-control"
+              maxlength="150"
+              placeholder="e.g. Projector not turning on"
+              required
+            />
+            <div style="display:flex; justify-content:space-between; gap:8px;">
+              <div class="form-error" id="err-title"></div>
+              <div class="form-hint" id="title-counter">0 / 150</div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="category_id">Category</label>
+            <select id="category_id" class="form-control" required>
+              <option value="">Loading categories...</option>
+            </select>
+            <div class="form-error" id="err-category"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="location_id">Campus Location</label>
+            <select id="location_id" class="form-control" required>
+              <option value="">Loading locations...</option>
+            </select>
+            <div class="form-error" id="err-location"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="description">Description</label>
+            <textarea
+              id="description"
+              class="form-control"
+              maxlength="4000"
+              placeholder="Describe the issue clearly so the maintenance team can resolve it quickly..."
+              required
+            ></textarea>
+            <div class="form-error" id="err-description"></div>
+          </div>
+
+          <div class="form-actions">
+            <a href="student-dashboard.html" class="btn btn-secondary">Cancel</a>
+            <button type="submit" id="submit-btn" class="btn btn-primary">Submit Complaint</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/mockData.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/student.js"></script>
+  <script>
+    initSubmitComplaintPage();
+  </script>
+</body>
+</html>
