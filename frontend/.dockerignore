@@ -1,0 +1,12 @@
+# Git & IDE / OS files
+.git
+.gitignore
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Docs & Docker metadata
+*.md
+Dockerfile
+.dockerignore
