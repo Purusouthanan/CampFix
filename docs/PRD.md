@@ -56,7 +56,7 @@ A centralized web application is needed to standardize intake, enforce a clear c
 | **OBJ-02** | Establish transparent tracking | Reporters can view real-time complaint status (`Pending`, `Assigned`, `In Progress`, `Resolved`) and full history. |
 | **OBJ-03** | Enforce role-based accountability | Unauthorized actions (e.g., students changing status, staff assigning tasks) are rejected by backend RBAC with `403 Forbidden`. |
 | **OBJ-04** | Maintain complete auditability | 100% of status changes and reassignments generate timestamped records in complaint history. |
-| **OBJ-05** | Deliver clean containerized deployment | All three services (`frontend`, `backend`, `db`) start reliably via a single `docker compose up` command. |
+| **OBJ-05** | Deliver clean containerized deployment | Both application services (`frontend`, `backend`) start reliably via Docker Compose and connect to host PostgreSQL. |
 | **OBJ-06** | Automate CI/CD image builds | Push to the main branch triggers GitHub Actions to run checks and push Docker images to Docker Hub. |
 
 ---
@@ -417,7 +417,7 @@ Version 1 of CampusFix is considered **complete and ready for demonstration** wh
 - **Team Size**: Three-member student development team (Backend, Frontend, DevOps/Integration).
 - **Frontend Constraint**: Strictly plain **HTML, CSS, and JavaScript** (no React, Vue, Angular, or frontend build frameworks), served by Nginx in Docker.
 - **Backend & DB Stack**: Python, FastAPI, SQLAlchemy ORM, Pydantic, PostgreSQL.
-- **Deployment & CI/CD**: Docker, Docker Compose (three containers: `frontend`, `backend`, `db`), Git/GitHub, GitHub Actions, Docker Hub.
+- **Deployment & CI/CD**: Docker, Docker Compose (two application containers: `frontend`, `backend` connecting to locally installed Windows host PostgreSQL via `host.docker.internal`), Git/GitHub, GitHub Actions, Docker Hub.
 - **Academic Timeline**: Scope intentionally excludes enterprise complexity (microservices, Redis, Celery, Kubernetes, OAuth/SSO, file object stores).
 
 ### 16.2 Explicit Assumptions (Pending Team Confirmation)
