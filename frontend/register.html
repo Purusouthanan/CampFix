@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Register – CampusFix</title>
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
+  <link rel="stylesheet" href="css/variables.css" />
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/components.css" />
+  <link rel="stylesheet" href="css/pages.css" />
+</head>
+<body>
+  <main class="auth-shell">
+    <section class="auth-card">
+      <a href="index.html" class="auth-brand" style="text-decoration:none;">
+        <img src="assets/logo.svg" alt="CampusFix logo" />
+        <span>Campus<span class="brand-accent">Fix</span></span>
+      </a>
+
+      <h1 class="auth-title">Create your account</h1>
+      <p class="text-sm text-muted mb-4">For Students and Faculty members. Maintenance Staff accounts are created by the Administrator.</p>
+
+      <div id="register-alert" class="alert hidden" role="alert"></div>
+
+      <form id="register-form" novalidate>
+        <div class="form-group">
+          <label class="form-label" for="full_name">Full Name</label>
+          <input type="text" id="full_name" class="form-control" placeholder="e.g. Ananya Sharma" required />
+          <div class="form-error" id="err-name"></div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="email">College Email</label>
+          <input type="email" id="email" class="form-control" placeholder="name@college.edu" required />
+          <div class="form-error" id="err-email"></div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="account_type">Account Type</label>
+          <select id="account_type" class="form-control" required>
+            <option value="Student">Student</option>
+            <option value="Faculty">Faculty</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="department">Department (optional)</label>
+          <input type="text" id="department" class="form-control" placeholder="e.g. Computer Science" />
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="password">Password</label>
+          <div class="password-row">
+            <input type="password" id="password" class="form-control" placeholder="Minimum 8 characters" required />
+            <button type="button" class="btn btn-secondary btn-sm" id="toggle-password">Show</button>
+          </div>
+          <div class="form-error" id="err-password"></div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="confirm_password">Confirm Password</label>
+          <input type="password" id="confirm_password" class="form-control" placeholder="Re-enter your password" required />
+          <div class="form-error" id="err-confirm"></div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block mt-2" id="register-submit">
+          Create Account
+        </button>
+      </form>
+
+      <div class="auth-footer">
+        Already have an account? <a href="login.html">Sign in</a>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/mockData.js"></script>
+  <script src="js/api.js"></script>
+  <script>
+    bindPasswordToggle("toggle-password", "password");
+
+    const form = document.getElementById("register-form");
+    const alertEl = document.getElementById("register-alert");
+    const submitBtn = document.getElementById("register-submit");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      setAlert(alertEl, "");
+
+      const full_name = document.getElementById("full_name").value.trim();
+      const email = document.getElementById("email").value.trim();
+      const department = document.getElementById("department").value.trim();
+      const password = document.getElementById("password").value;
+      const confirm = document.getElementById("confirm_password").value;
+
+      document.getElementById("err-name").textContent = "";
+      document.getElementById("err-email").textContent = "";
+      document.getElementById("err-password").textContent = "";
+      document.getElementById("err-confirm").textContent = "";
+
+      let valid = true;
+      if (full_name.length < 2) {
+        document.getElementById("err-name").textContent = "Full name must be at least 2 characters.";
+        valid = false;
+      }
+      if (!email || !email.includes("@")) {
+        document.getElementById("err-email").textContent = "Please enter a valid email address.";
+        valid = false;
+      }
+      if (password.length < 8) {
+        document.getElementById("err-password").textContent = "Password must be at least 8 characters.";
+        valid = false;
+      }
+      if (password !== confirm) {
+        document.getElementById("err-confirm").textContent = "Passwords do not match.";
+        valid = false;
+      }
+      if (!valid) return;
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Creating account...";
+
+      try {
+        await registerUser({
+          full_name,
+          email,
+          department: department || null,
+          password,
+        });
+        const accountType = document.getElementById("account_type").value;
+        saveUserDisplayLabel(email, accountType);
+        setAlert(alertEl, "Account created! Redirecting to sign in...", "success");
+        setTimeout(() => {
+          window.location.href = "login.html";
+        }, 900);
+      } catch (err) {
+        setAlert(alertEl, err.message, "error");
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Create Account";
+      }
+    });
+  </script>
+</body>
+</html>
