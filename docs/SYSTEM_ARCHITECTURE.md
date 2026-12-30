@@ -81,15 +81,15 @@ flowchart TB
 
     subgraph CICD["CI/CD Pipeline"]
         GH["GitHub Repository"] --> GHA["GitHub Actions<br/>(Test + Build + Push)"]
-        GHA --> DH["Docker Hub<br/>campusfix-frontend<br/>campusfix-backend"]
+        GHA --> DH["Docker Hub<br/>campfix-frontend<br/>campfix-backend"]
     end
 
     Browser -->|"HTTP :80"| FE
     FE -->|"Proxy /api/* or Browser :8000"| BE
     BE -->|"postgresql://...@db:5432/campusfix"| DB
     DB --- VOL
-    DH -.->|"docker pull (deployment)"| FE
-    DH -.->|"docker pull (deployment)"| BE
+    DH -.->|"manual docker pull"| FE
+    DH -.->|"manual docker pull"| BE
 ```
 
 ### Container Purposes
@@ -494,14 +494,15 @@ Example `PATCH /api/v1/complaints/{id}/status` body (resolving):
 
 - **Frontend `Dockerfile`**: Copies static HTML, CSS, and JS files into `nginx:alpine` with a custom `nginx.conf` serving the SPA/multi-page static files on port `80` (and optionally proxying `/api/` to `http://backend:8000`).
 - **Backend `Dockerfile`**: Uses `python:3.12-slim`, installs `requirements.txt`, copies `app/`, runs `uvicorn app.main:app --host 0.0.0.0 --port 8000`.
-- **PostgreSQL Official Image**: Uses `postgres:16-alpine` configured via `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB`.
+- **PostgreSQL Official Image**: Uses `postgres:16-alpine` directly configured via `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB`. Local host PostgreSQL is **not** used in Docker Compose, and the PostgreSQL image is **never** pushed to Docker Hub.
 - **Docker Compose**: Defines `frontend`, `backend`, and `db` on shared bridge network `campusfix-net`.
 - **Critical Networking Rule**: Inside the `backend` container, PostgreSQL **must** be accessed via the Docker Compose service hostname `db` (e.g., `postgresql://campusfix:password@db:5432/campusfix`), **never** `localhost`.
 - **Persistent Volume**: Named volume `campusfix_pgdata:/var/lib/postgresql/data` preserves data across container restarts/rebuilds.
 - **Health Checks**:
   - `db`: `pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}`.
   - `backend`: HTTP check against `http://localhost:8000/health` with `depends_on: db: condition: service_healthy`.
-  - `frontend`: `depends_on: backend`.
+  - `frontend`: `depends_on: backend: condition: service_healthy`.
+- **Startup & Inspection**: Local development and integration use `docker compose up -d --build`. Inspect services, logs, and health with `docker compose ps` and `docker compose logs -f`. Normal restarts (`docker compose restart` / `docker compose down && docker compose up -d`) preserve `campusfix_pgdata`.
 - **Port Mapping**: `frontend` maps `80:80` (or `3000:80` if port 80 is busy), `backend` maps `8000:8000` for easy API/Swagger inspection during development, and `db` stays internal (or optionally mapped only in local dev overrides).
 
 ---
@@ -516,14 +517,16 @@ flowchart LR
     B --> C["Run Backend Checks<br/>(Install deps + pytest)"]
     C --> D["Build Docker Images<br/>(backend & frontend)"]
     D --> E["Login to Docker Hub<br/>(GitHub Secrets)"]
-    E --> F["Push Images:<br/>DOCKERHUB_USERNAME/campusfix-backend<br/>DOCKERHUB_USERNAME/campusfix-frontend"]
+    E --> F["Push Images:<br/>DOCKERHUB_USERNAME/campfix-backend<br/>DOCKERHUB_USERNAME/campfix-frontend"]
 ```
 
 - **Image Names**:
-  - `DOCKERHUB_USERNAME/campusfix-backend` (tagged `:latest` and `:${github.sha}`)
-  - `DOCKERHUB_USERNAME/campusfix-frontend` (tagged `:latest` and `:${github.sha}`)
+  - `DOCKERHUB_USERNAME/campfix-backend` (tagged `:latest` and `:${github.sha}`)
+  - `DOCKERHUB_USERNAME/campfix-frontend` (tagged `:latest` and `:${github.sha}`)
+- **PostgreSQL Image Policy**: Do **not** publish PostgreSQL to Docker Hub; Compose pulls the official `postgres:16-alpine` image directly.
 - **Secrets Management**: Credentials stored exclusively in GitHub Repository Secrets (`DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`). Never hardcoded in YAML or source files.
 - **PR Safety**: Pull requests run checks and image builds **without** pushing to Docker Hub; pushes occur only on merges/pushes to `main`.
+- **No Automatic Deployment**: GitHub Actions only runs tests, builds images, and publishes them to Docker Hub. SSH deployment, Watchtower, automatic image pulling, automatic container restarts, and remote deployment are **not** implemented; updated images are pulled manually when needed.
 
 ---
 

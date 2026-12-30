@@ -9,14 +9,14 @@
 | **Do NOT Modify Directly** | `backend/app/**`, `backend/alembic/**`, `frontend/index.html`, `frontend/css/**`, `frontend/js/**` |
 | **Source of Truth** | [PRD.md](../docs/PRD.md) · [SYSTEM_ARCHITECTURE.md](../docs/SYSTEM_ARCHITECTURE.md) · [TEAM_INTEGRATION_PLAN.md](./TEAM_INTEGRATION_PLAN.md) |
 
-> **Credentials Rule**: Docker Hub images publish to **Purusouthanan's** Docker Hub account (`DOCKERHUB_USERNAME/campusfix-backend` and `DOCKERHUB_USERNAME/campusfix-frontend`). Purusouthanan creates the Docker Hub Access Token and adds `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` to **GitHub Repository Secrets**. **Never request, hardcode, commit, or print passwords or tokens.**
+> **Credentials Rule**: Docker Hub images publish to **Purusouthanan's** Docker Hub account (`DOCKERHUB_USERNAME/campfix-backend` and `DOCKERHUB_USERNAME/campfix-frontend`). Purusouthanan creates the Docker Hub Access Token and adds `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` to **GitHub Repository Secrets**. **Never request, hardcode, commit, or print passwords or tokens.** Do **not** publish PostgreSQL to Docker Hub — Compose uses `postgres:16-alpine` directly.
 
 ---
 
 ## Core Docker & CI/CD Distinction (Important)
 - **CI (Continuous Integration) Checks**: Runs on both Pull Requests and pushes to `main` — installs backend dependencies, runs `pytest`, validates Dockerfiles/Compose syntax.
-- **Image Building**: Builds both `campusfix-backend` and `campusfix-frontend` images to prove they compile cleanly (runs on PRs too, **without pushing**).
-- **CD / Image Publishing**: Logs into Docker Hub with GitHub Secrets and **pushes** tagged images (`:latest` and `:<git-sha>`) **only on pushes/merges to `main`** (never from untrusted PR branches).
+- **Image Building**: Builds both `campfix-backend` and `campfix-frontend` images to prove they compile cleanly (runs on PRs too, **without pushing**).
+- **CD / Image Publishing (No Automatic Deployment)**: Logs into Docker Hub with GitHub Secrets and **pushes** tagged images (`:latest` and `:<git-sha>`) **only on pushes/merges to `main`** (never from untrusted PR branches). GitHub Actions **must NOT** implement SSH deployment, Watchtower, automatic image pulling on a laptop, automatic container restarts, or remote deployment — updated images are pulled **manually** when needed.
 
 ---
 
@@ -82,10 +82,10 @@
 3. **Files to Create**: `backend/Dockerfile`, `backend/.dockerignore`.
 4. **Commands to Execute**:
    ```bash
-   docker build -t campusfix-backend:local ./backend
+   docker build -t campfix-backend:local ./backend
    ```
 5. **Expected Output**: Image builds cleanly with zero errors.
-6. **Testing Procedure**: Run `docker images | grep campusfix-backend` and verify `.env` is NOT inside the container (`docker run --rm campusfix-backend:local ls -la`).
+6. **Testing Procedure**: Run `docker images | grep campfix-backend` and verify `.env` is NOT inside the container (`docker run --rm campfix-backend:local ls -la`).
 7. **Common Errors & Troubleshooting**: Build fails on `psycopg2` → confirm `psycopg2-binary` in `requirements.txt` or install `libpq-dev gcc`. Slow rebuilds → copy `requirements.txt` before app code.
 8. **Definition of Done**: Clean, cached, reproducible backend image builds from `./backend`.
 9. **Git Commit Milestone**: `chore(docker): add backend Dockerfile and .dockerignore`
@@ -116,10 +116,10 @@
 3. **Files to Create**: `frontend/Dockerfile`, `frontend/nginx.conf`, `frontend/.dockerignore`.
 4. **Commands to Execute**:
    ```bash
-   docker build -t campusfix-frontend:local ./frontend
+   docker build -t campfix-frontend:local ./frontend
    ```
 5. **Expected Output**: Small Alpine-based Nginx image builds cleanly.
-6. **Testing Procedure**: Run `docker run --rm -p 3000:80 campusfix-frontend:local` (only static check; `/api/` proxy will work once Compose network is up in Phase 10).
+6. **Testing Procedure**: Run `docker run --rm -p 3000:80 campfix-frontend:local` (only static check; `/api/` proxy will work once Compose network is up in Phase 10).
 7. **Common Errors & Troubleshooting**: `host not found in upstream "backend"` when testing standalone outside Compose (expected—Nginx resolves `backend` inside the Docker Compose network).
 8. **Definition of Done**: Frontend image builds cleanly and serves `index.html` on port `80`.
 9. **Git Commit Milestone**: `chore(docker): add frontend Nginx Dockerfile and nginx.conf`
@@ -128,9 +128,9 @@
 
 ## Phase 5: Configure PostgreSQL Container
 
-1. **Objective**: Define the `db` service using the official PostgreSQL image with environment-driven credentials.
+1. **Objective**: Define the `db` service using the official PostgreSQL image with environment-driven credentials — do **not** use locally installed PostgreSQL.
 2. **Exact Implementation Tasks**:
-   - Use `postgres:16-alpine`.
+   - Use `postgres:16-alpine` directly (do **not** build or push a custom PostgreSQL image to Docker Hub).
    - Pass `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB` via environment variables (no hardcoded passwords).
    - Do **not** expose `5432:5432` in the main production Compose config (keep DB reachable only inside `campusfix-net`). *(If local DB GUI debugging is needed, document an optional override command.)*
 3. **Files to Create / Modify**: `db` service section in `docker-compose.yml`.
@@ -244,10 +244,11 @@
    docker compose up -d --build
    docker compose exec backend alembic upgrade head
    docker compose exec backend python -m scripts.seed
+   docker compose ps
    docker compose logs -f backend
    ```
-5. **Expected Output**: App fully usable at `http://localhost` (or `http://localhost:3000`); Swagger accessible at `http://localhost:8000/docs`.
-6. **Testing Procedure**: Complete a full complaint lifecycle in the browser, run `docker compose restart`, refresh page, confirm complaint and history persist.
+5. **Expected Output**: App fully usable at `http://localhost` (or `http://localhost:3000`); Swagger accessible at `http://localhost:8000/docs`; all services healthy (`db`, `backend`, `frontend`).
+6. **Testing Procedure**: Complete a full complaint lifecycle in the browser, run `docker compose restart`, inspect `docker compose ps` and `docker compose logs`, refresh page, and confirm complaint and history persist inside `campusfix_pgdata`.
 7. **Common Errors & Troubleshooting**:
    - Browser `404` on `/api/v1/...` → check trailing slash alignment in `nginx.conf` (`proxy_pass http://backend:8000/api/;`).
    - CORS error (if bypassing Nginx proxy) → verify `CORS_ORIGINS` includes exact browser origin.
@@ -260,9 +261,10 @@
 
 1. **Objective**: Prepare Docker Hub target repositories and verify GitHub Secrets naming with Purusouthanan.
 2. **Exact Implementation Tasks**:
-   - Coordinate with **Purusouthanan** (repository & Docker Hub account owner) to confirm creation of:
-     - `DOCKERHUB_USERNAME/campusfix-backend`
-     - `DOCKERHUB_USERNAME/campusfix-frontend`
+   - Confirm with **Purusouthanan** (repository & Docker Hub account owner) that these existing repositories are ready:
+     - `DOCKERHUB_USERNAME/campfix-backend`
+     - `DOCKERHUB_USERNAME/campfix-frontend`
+   - Do **not** create or push a PostgreSQL repository on Docker Hub (use official `postgres:16-alpine`).
    - Confirm Purusouthanan has added GitHub Repository Secrets:
      - `DOCKERHUB_USERNAME`
      - `DOCKERHUB_TOKEN` (Docker Hub Access Token, **never** account password)
@@ -286,8 +288,9 @@
      - **Job 2 (`build-and-push`)**: `needs: backend-test` → Checkout repo → Set up Docker Buildx → Build `backend` and `frontend` images.
        - **Login & Push step**: gated with `if: github.event_name == 'push' && github.ref == 'refs/heads/main'` using `docker/login-action` with `${{ secrets.DOCKERHUB_USERNAME }}` and `${{ secrets.DOCKERHUB_TOKEN }}`.
        - Tag and push:
-         - `${{ secrets.DOCKERHUB_USERNAME }}/campusfix-backend:latest` and `:${{ github.sha }}`
-         - `${{ secrets.DOCKERHUB_USERNAME }}/campusfix-frontend:latest` and `:${{ github.sha }}`
+         - `${{ secrets.DOCKERHUB_USERNAME }}/campfix-backend:latest` and `:${{ github.sha }}`
+         - `${{ secrets.DOCKERHUB_USERNAME }}/campfix-frontend:latest` and `:${{ github.sha }}`
+     - **Explicitly Excluded**: Do **not** push PostgreSQL, and do **not** add SSH deployment, Watchtower, automatic image pulling, automatic container restarts, or remote deployment steps.
 3. **Files to Create**: `.github/workflows/ci-cd.yml`.
 4. **Commands to Execute**:
    ```bash
@@ -314,9 +317,10 @@
 3. **Files to Create / Modify**: Workflow fixes only if push fails.
 4. **Commands to Execute**:
    ```bash
-   docker pull <DOCKERHUB_USERNAME>/campusfix-backend:latest
-   docker pull <DOCKERHUB_USERNAME>/campusfix-frontend:latest
+   docker pull <DOCKERHUB_USERNAME>/campfix-backend:latest
+   docker pull <DOCKERHUB_USERNAME>/campfix-frontend:latest
    ```
+   *(Manual pull only — developers pull updated images manually when needed; no automatic deployment runs on your laptop.)*
 5. **Expected Output**: Green workflow run; both images live on Docker Hub with matching commit SHA tags.
 6. **Testing Procedure**: Verify timestamp and SHA tag match the merged `main` commit.
 7. **Common Errors & Troubleshooting**: `unauthorized: incorrect username or password` → regenerate Docker Hub token with Read/Write scope and update `DOCKERHUB_TOKEN`.
@@ -331,11 +335,9 @@
 2. **Exact Implementation Tasks**:
    - Create `docs/DEPLOYMENT.md` (or add a dedicated Deployment section via PR to root `README.md` in coordination with Purusouthanan) covering:
      - Prerequisites (Docker Engine + Compose v2).
-     - Quick start (`cp .env.example .env`, edit secrets, `docker compose up -d --build`).
-     - First-time database migration & seed commands.
-     - Accessing Frontend, Backend Swagger docs, and checking health/logs.
-     - Updating containers & stopping safely (preserving `campusfix_pgdata` vs resetting).
-     - Pulling pre-built images from Docker Hub.
+     - **Local Docker Compose development**: `cp .env.example .env`, edit secrets, `docker compose up -d --build`, run migrations & seed inside `backend` container, inspect with `docker compose ps` and `docker compose logs -f`.
+     - **Manual Docker Hub image pulling** (separate from local `--build` dev): `docker pull <DOCKERHUB_USERNAME>/campfix-backend:latest` and `docker pull <DOCKERHUB_USERNAME>/campfix-frontend:latest` (no Watchtower, SSH, or auto-deploy).
+     - Updating containers & stopping safely (`docker compose restart` / `docker compose down` preserves `campusfix_pgdata`; never pass `-v` unless intentionally resetting data).
 3. **Files to Create / Modify**: `docs/DEPLOYMENT.md` (and PR suggestion for root `README.md`).
 4. **Commands to Execute**: Test every documented command once from scratch.
 5. **Expected Output**: Any team member or evaluator can deploy CampusFix in under 5 minutes by following the guide.

@@ -284,7 +284,7 @@ All `4xx` / `5xx` errors (except FastAPI's built-in `422` validation array, or n
 
 | Parameter | Agreed Value | Notes |
 | --- | --- | --- |
-| **Compose Services** | `frontend`, `backend`, `db` | Exact service names in `docker-compose.yml` |
+| **Compose Services** | `frontend`, `backend`, `db` | Exact three-container setup in root `docker-compose.yml` (do **not** use locally installed PostgreSQL) |
 | **Docker Network** | `campusfix-net` | Bridge network connecting all three services |
 | **Database Hostname (inside Docker)** | `db` | Backend **must** use `db`, **never** `localhost` |
 | **Database Name** | `campusfix` | Supplied via `POSTGRES_DB` |
@@ -293,8 +293,11 @@ All `4xx` / `5xx` errors (except FastAPI's built-in `422` validation array, or n
 | **Named Volume** | `campusfix_pgdata` | Mounted at `/var/lib/postgresql/data` |
 | **Backend Health Check** | `GET http://localhost:8000/health` | Must return HTTP `200` `{"status":"ok"}` |
 | **DB Health Check** | `pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}` | Backend uses `depends_on: db: condition: service_healthy` |
-| **Docker Hub Backend Image** | `${DOCKERHUB_USERNAME}/campusfix-backend` | Tags: `latest`, `<git-sha>` |
-| **Docker Hub Frontend Image** | `${DOCKERHUB_USERNAME}/campusfix-frontend` | Tags: `latest`, `<git-sha>` |
+| **Startup Command** | `docker compose up -d --build` | Local development and integration stack startup |
+| **PostgreSQL Image** | `postgres:16-alpine` | Official image used directly — **never** pushed to Docker Hub |
+| **Docker Hub Backend Image** | `${DOCKERHUB_USERNAME}/campfix-backend` | Tags: `latest`, `<git-sha>` |
+| **Docker Hub Frontend Image** | `${DOCKERHUB_USERNAME}/campfix-frontend` | Tags: `latest`, `<git-sha>` |
+| **Deployment Policy** | Manual `docker pull` only | No SSH deploy, Watchtower, auto-pull, auto-restart, or remote deployment in GitHub Actions |
 
 ### Required Environment Variable Names
 
@@ -323,7 +326,7 @@ All `4xx` / `5xx` errors (except FastAPI's built-in `422` validation array, or n
 | **CP-4** | Frontend Dashboards (Mock Data) | Krithi | All pages and 3 role dashboards render responsively in plain HTML/CSS/JS with realistic mock data. |
 | **CP-5** | Frontend ↔ Backend Live Integration | Krithi + Purusouthanan | Mock data removed; browser executes full Student → Admin → Staff → Student flow against FastAPI with real JWTs and error states. |
 | **CP-6** | Docker Compose Full-Stack Startup | Mukundhan + All | `docker compose up --build` starts `db`, `backend`, `frontend`; data survives `docker compose down && docker compose up` (volume preserved). |
-| **CP-7** | Docker Hub CI/CD Publishing | Mukundhan + Purusouthanan | Push to `main` passes GitHub Actions tests and pushes both `campusfix-backend` and `campusfix-frontend` images to Purusouthanan's Docker Hub. |
+| **CP-7** | Docker Hub CI/CD Publishing | Mukundhan + Purusouthanan | Push to `main` passes GitHub Actions tests and pushes both `campfix-backend` and `campfix-frontend` images (`:latest` and `:<git-sha>`) to Purusouthanan's Docker Hub. |
 
 ---
 
@@ -362,5 +365,5 @@ CampusFix Version 1 is **complete** when **every** item below passes during live
 - [ ] Frontend uses strictly plain HTML, CSS, and JavaScript (no React or JS frameworks).
 - [ ] All three services (`frontend`, `backend`, `db`) start cleanly with `docker compose up`.
 - [ ] PostgreSQL data persists after container stop/restart.
-- [ ] GitHub Actions automatically runs backend checks, builds both images, and publishes to Docker Hub.
+- [ ] GitHub Actions automatically runs backend checks, builds both images, and publishes `campfix-backend` and `campfix-frontend` to Docker Hub (manual pull only — no automatic remote deployment).
 - [ ] Full end-to-end demo works smoothly in a web browser.
