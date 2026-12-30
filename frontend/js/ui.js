@@ -14,14 +14,15 @@ function escapeHtml(text) {
     .replace(/'/g, "&#39;");
 }
 
-// Convert backend role string to readable label
-function formatRole(role) {
-  const labels = {
-    student_faculty: "Student / Faculty",
-    admin: "Administrator",
-    maintenance_staff: "Maintenance Staff",
-  };
-  return labels[role] || role || "User";
+// Convert backend role string to readable label (shows Student/Faculty when known)
+function formatRole(role, user = null) {
+  if (role === "admin") return "Administrator";
+  if (role === "maintenance_staff") return "Maintenance Staff";
+  if (role === "student_faculty") {
+    const label = typeof getUserDisplayLabel === "function" ? getUserDisplayLabel(user) : null;
+    return label || "Student / Faculty";
+  }
+  return role || "User";
 }
 
 // Format location object into "Building – Floor – Room"
@@ -96,7 +97,7 @@ function renderNavbar(user) {
       <div class="nav-right">
         <div class="nav-user">
           <span class="nav-user-name">${escapeHtml(user.full_name)}</span>
-          <span class="role-pill">${escapeHtml(formatRole(user.role))}</span>
+          <span class="role-pill">${escapeHtml(formatRole(user.role, user))}</span>
         </div>
         <button type="button" class="btn btn-secondary btn-sm" id="logout-btn">Logout</button>
       </div>

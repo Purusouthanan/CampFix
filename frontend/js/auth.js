@@ -6,6 +6,35 @@
 
 const TOKEN_KEY = "campusfix_access_token";
 const USER_KEY = "campusfix_user";
+const DISPLAY_LABELS_KEY = "campusfix_display_labels";
+
+// Frontend-only Student/Faculty label stored in localStorage by email
+// (Backend stores a single combined role: "student_faculty")
+function saveUserDisplayLabel(email, label) {
+  if (!email || !["Student", "Faculty"].includes(label)) return;
+  const map = loadDisplayLabels();
+  map[String(email).trim().toLowerCase()] = label;
+  localStorage.setItem(DISPLAY_LABELS_KEY, JSON.stringify(map));
+}
+
+function loadDisplayLabels() {
+  try {
+    return JSON.parse(localStorage.getItem(DISPLAY_LABELS_KEY) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+function getUserDisplayLabel(user) {
+  if (!user || user.role !== "student_faculty") return null;
+  const key = String(user.email || "").trim().toLowerCase();
+  const saved = loadDisplayLabels()[key];
+  if (saved === "Student" || saved === "Faculty") return saved;
+  if (CONFIG.USE_MOCK && typeof MOCK_DISPLAY_LABELS === "object" && MOCK_DISPLAY_LABELS[key]) {
+    return MOCK_DISPLAY_LABELS[key];
+  }
+  return null;
+}
 
 function saveSession(accessToken, user) {
   localStorage.setItem(TOKEN_KEY, accessToken);

@@ -7,6 +7,13 @@
 
 const MOCK_DB_KEY = "campusfix_mock_db_v1";
 
+// Frontend-only display labels for seeded student_faculty accounts
+// (Does not alter the backend API role value "student_faculty")
+const MOCK_DISPLAY_LABELS = {
+  "ananya.sharma@college.edu": "Student",
+  "karthik.menon@college.edu": "Faculty",
+};
+
 function createInitialMockDb() {
   const users = [
     {
@@ -520,7 +527,7 @@ async function mockApiRequest(endpoint, method, body) {
       title: String(body.title || "").trim(),
       description: String(body.description || "").trim(),
       status: "Pending",
-      priority: "Low",
+      priority: "Medium",
       resolution_remarks: null,
       created_by_id: currentUser.id,
       category_id: Number(body.category_id),
