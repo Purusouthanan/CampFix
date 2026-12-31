@@ -247,7 +247,7 @@
 .form-control:focus {
   outline: none;
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px rgba(194, 65, 12, 0.14);
+  box-shadow: 0 0 0 3px var(--color-primary-ring);
 }
 
 textarea.form-control {
@@ -309,7 +309,7 @@ textarea.form-control {
 .alert-info {
   background-color: var(--color-primary-soft);
   color: var(--color-primary-hover);
-  border-color: #fdba74;
+  border-color: var(--color-primary-border);
 }
 
 /* Filter Bar */
@@ -370,7 +370,7 @@ textarea.form-control {
 }
 
 .data-table tbody tr:hover {
-  background-color: #fcf9f4;
+  background-color: var(--color-row-hover);
 }
 
 .table-title-cell {
@@ -447,7 +447,7 @@ textarea.form-control {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background-color: rgba(35, 31, 29, 0.5);
+  background-color: var(--modal-overlay);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -496,8 +496,8 @@ textarea.form-control {
 }
 
 .toast {
-  background-color: #231f1d;
-  color: #ffffff;
+  background-color: var(--toast-bg);
+  color: var(--toast-text);
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-sm);
   font-size: var(--text-sm);

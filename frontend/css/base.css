@@ -127,7 +127,37 @@ textarea {
   font-weight: 600;
   background-color: var(--color-primary-soft);
   color: var(--color-primary);
-  border: 1px solid #fdba74;
+  border: 1px solid var(--color-primary-border);
+}
+
+/* Light / Dark Theme Toggle */
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.75rem;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-text);
+  background-color: var(--color-surface-alt);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+}
+
+.theme-toggle:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.auth-theme-toggle {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 50;
+  box-shadow: var(--shadow-sm);
 }
 
 /* Mock Mode Notice Banner */

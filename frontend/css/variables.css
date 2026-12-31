@@ -1,31 +1,43 @@
 /* ==========================================================================
    CampusFix Design Tokens (variables.css)
-   Palette: Warm Ivory, Espresso Charcoal, Burnt Terracotta & Amber Accents
-   (No navy, no teal)
+   Palette: Crisp Blue Primary, Slate Neutrals, Light & Dark Mode
    ========================================================================== */
 
 :root {
-  /* Brand Colors */
-  --color-primary: #c2410c;        /* Burnt Terracotta */
-  --color-primary-hover: #9a3412;  /* Deeper Terracotta */
-  --color-primary-soft: #fff1e6;   /* Soft Peach Wash */
-  --color-accent: #d97706;         /* Warm Amber Gold */
-  --color-accent-soft: #fef3c7;
+  color-scheme: light;
+
+  /* Brand Colors (Blue Palette) */
+  --color-primary: #2563eb;        /* Royal Blue */
+  --color-primary-hover: #1d4ed8;  /* Deeper Blue */
+  --color-primary-soft: #eff6ff;   /* Soft Ice Blue */
+  --color-primary-border: #93c5fd; /* Soft Blue Border */
+  --color-primary-ring: rgba(37, 99, 235, 0.18);
+  --color-accent: #0ea5e9;         /* Sky Blue Accent */
+  --color-accent-soft: #e0f2fe;
 
   /* Neutral Surface & Text Colors */
-  --color-bg: #faf7f2;             /* Warm Cream Background */
+  --color-bg: #f4f7fb;             /* Cool Off-White Background */
   --color-surface: #ffffff;        /* Pure Card Surface */
-  --color-surface-alt: #f5efe6;    /* Warm Sand (headers/subtle panels) */
-  --color-border: #e5dccf;         /* Soft Warm Border */
-  --color-border-strong: #d4c7b5;
-  --color-text: #231f1d;           /* Rich Espresso Charcoal */
-  --color-text-muted: #6b6158;     /* Warm Stone Gray */
-  --color-text-light: #8f8479;
+  --color-surface-alt: #edf2f9;    /* Subtle Blue-Gray Panel */
+  --color-row-hover: #f1f5fb;      /* Table Row Hover */
+  --color-border: #dbe3ef;         /* Soft Cool Border */
+  --color-border-strong: #c2cfe2;
+  --color-text: #0f172a;           /* Deep Slate */
+  --color-text-muted: #475569;     /* Slate Gray */
+  --color-text-light: #64748b;
+
+  /* Auth & Overlay */
+  --auth-grad-1: #dbeafe;
+  --auth-grad-2: #e0f2fe;
+  --modal-overlay: rgba(15, 23, 42, 0.55);
+  --toast-bg: #0f172a;
+  --toast-text: #f8fafc;
 
   /* Feedback Colors */
   --color-success: #15803d;
   --color-success-bg: #dcfce7;
   --color-success-border: #86efac;
+  --color-success-text-strong: #14532d;
 
   --color-danger: #b91c1c;
   --color-danger-bg: #fee2e2;
@@ -35,9 +47,9 @@
   --color-warning-bg: #fef3c7;
   --color-warning-border: #fcd34d;
 
-  --color-info: #6d28d9;
-  --color-info-bg: #ede9fe;
-  --color-info-border: #c4b5fd;
+  --color-info: #1d4ed8;
+  --color-info-bg: #dbeafe;
+  --color-info-border: #93c5fd;
 
   /* Status Badge Colors */
   --status-pending-bg: #fef3c7;
@@ -48,18 +60,18 @@
   --status-assigned-text: #1d4ed8;
   --status-assigned-border: #93c5fd;
 
-  --status-progress-bg: #ede9fe;
-  --status-progress-text: #6d28d9;
-  --status-progress-border: #c4b5fd;
+  --status-progress-bg: #e0e7ff;
+  --status-progress-text: #4338ca;
+  --status-progress-border: #a5b4fc;
 
   --status-resolved-bg: #dcfce7;
   --status-resolved-text: #15803d;
   --status-resolved-border: #86efac;
 
   /* Priority Badge Colors */
-  --priority-low-bg: #f5f5f4;
-  --priority-low-text: #57534e;
-  --priority-low-border: #d6d3d1;
+  --priority-low-bg: #f1f5f9;
+  --priority-low-text: #475569;
+  --priority-low-border: #cbd5e1;
 
   --priority-medium-bg: #dbeafe;
   --priority-medium-text: #1d4ed8;
@@ -99,11 +111,96 @@
   --radius-pill: 999px;
 
   /* Elevation Shadows */
-  --shadow-sm: 0 1px 2px rgba(35, 31, 29, 0.06);
-  --shadow-md: 0 6px 18px rgba(35, 31, 29, 0.08);
-  --shadow-lg: 0 16px 36px rgba(35, 31, 29, 0.14);
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 6px 18px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 16px 36px rgba(15, 23, 42, 0.14);
 
   /* Layout */
   --max-width: 1240px;
   --navbar-height: 64px;
+}
+
+/* ==========================================================================
+   Dark Mode Theme Tokens
+   ========================================================================== */
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-primary: #3b82f6;
+  --color-primary-hover: #60a5fa;
+  --color-primary-soft: #172554;
+  --color-primary-border: #1d4ed8;
+  --color-primary-ring: rgba(59, 130, 246, 0.35);
+  --color-accent: #38bdf8;
+  --color-accent-soft: #0c4a6e;
+
+  --color-bg: #0b1120;
+  --color-surface: #111a2e;
+  --color-surface-alt: #18233c;
+  --color-row-hover: #1e2b47;
+  --color-border: #24324f;
+  --color-border-strong: #334569;
+  --color-text: #f1f5f9;
+  --color-text-muted: #94a3b8;
+  --color-text-light: #64748b;
+
+  --auth-grad-1: #1e3a8a;
+  --auth-grad-2: #0c4a6e;
+  --modal-overlay: rgba(2, 6, 23, 0.72);
+  --toast-bg: #1e293b;
+  --toast-text: #f8fafc;
+
+  --color-success: #4ade80;
+  --color-success-bg: #052e16;
+  --color-success-border: #166534;
+  --color-success-text-strong: #86efac;
+
+  --color-danger: #f87171;
+  --color-danger-bg: #450a0a;
+  --color-danger-border: #991b1b;
+
+  --color-warning: #fbbf24;
+  --color-warning-bg: #451a03;
+  --color-warning-border: #92400e;
+
+  --color-info: #60a5fa;
+  --color-info-bg: #172554;
+  --color-info-border: #1d4ed8;
+
+  --status-pending-bg: #451a03;
+  --status-pending-text: #fcd34d;
+  --status-pending-border: #92400e;
+
+  --status-assigned-bg: #172554;
+  --status-assigned-text: #93c5fd;
+  --status-assigned-border: #1d4ed8;
+
+  --status-progress-bg: #1e1b4b;
+  --status-progress-text: #a5b4fc;
+  --status-progress-border: #4338ca;
+
+  --status-resolved-bg: #052e16;
+  --status-resolved-text: #86efac;
+  --status-resolved-border: #166534;
+
+  --priority-low-bg: #1e293b;
+  --priority-low-text: #cbd5e1;
+  --priority-low-border: #334155;
+
+  --priority-medium-bg: #172554;
+  --priority-medium-text: #93c5fd;
+  --priority-medium-border: #1d4ed8;
+
+  --priority-high-bg: #431407;
+  --priority-high-text: #fdba74;
+  --priority-high-border: #9a3412;
+
+  --priority-critical-bg: #450a0a;
+  --priority-critical-text: #fca5a5;
+  --priority-critical-border: #991b1b;
+
+  --shadow-sm: 0 1px 2px rgba(2, 6, 23, 0.45);
+  --shadow-md: 0 8px 20px rgba(2, 6, 23, 0.5);
+  --shadow-lg: 0 18px 40px rgba(2, 6, 23, 0.65);
 }

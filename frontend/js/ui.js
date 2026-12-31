@@ -1,7 +1,61 @@
 /* ==========================================================================
    Reusable UI Helpers (ui.js)
-   Navbar, Badges, Date Formatting, Toasts, UI States & XSS Escaping
+   Theme Toggle, Navbar, Badges, Date Formatting, Toasts, UI States & XSS Escaping
    ========================================================================== */
+
+const THEME_KEY = "campusfix_theme";
+
+function getPreferredTheme() {
+  const saved = localStorage.getItem(THEME_KEY);
+  if (saved === "light" || saved === "dark") return saved;
+  return "light";
+}
+
+function getThemeToggleLabel(theme) {
+  return theme === "dark" ? "☀️ Light" : "🌙 Dark";
+}
+
+function applyTheme(theme) {
+  const resolved = theme === "dark" ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", resolved);
+  localStorage.setItem(THEME_KEY, resolved);
+  document.querySelectorAll(".theme-toggle").forEach((btn) => {
+    btn.textContent = getThemeToggleLabel(resolved);
+    btn.setAttribute("aria-label", `Switch to ${resolved === "dark" ? "light" : "dark"} mode`);
+    btn.setAttribute("aria-pressed", String(resolved === "dark"));
+  });
+}
+
+function toggleTheme() {
+  const current = document.documentElement.getAttribute("data-theme") || getPreferredTheme();
+  applyTheme(current === "dark" ? "light" : "dark");
+}
+
+function createThemeToggleHtml(extraClass = "") {
+  const current = document.documentElement.getAttribute("data-theme") || getPreferredTheme();
+  return `<button type="button" class="theme-toggle ${extraClass}" data-theme-toggle aria-label="Switch to ${current === "dark" ? "light" : "dark"} mode" aria-pressed="${current === "dark"}">${getThemeToggleLabel(current)}</button>`;
+}
+
+function bindThemeToggles(scope = document) {
+  scope.querySelectorAll("[data-theme-toggle]").forEach((btn) => {
+    if (btn.dataset.bound === "true") return;
+    btn.dataset.bound = "true";
+    btn.addEventListener("click", toggleTheme);
+  });
+}
+
+// Apply saved theme immediately on script load
+applyTheme(getPreferredTheme());
+
+// Add floating toggle on pages without a navbar (e.g., login.html, register.html)
+document.addEventListener("DOMContentLoaded", () => {
+  if (!document.getElementById("navbar-root") && !document.querySelector("[data-theme-toggle]")) {
+    const wrapper = document.createElement("div");
+    wrapper.innerHTML = createThemeToggleHtml("auth-theme-toggle");
+    document.body.appendChild(wrapper.firstElementChild);
+  }
+  bindThemeToggles(document);
+});
 
 // Escape user-provided strings before inserting into HTML (prevents XSS)
 function escapeHtml(text) {
@@ -95,6 +149,7 @@ function renderNavbar(user) {
   const rightSection = user
     ? `
       <div class="nav-right">
+        ${createThemeToggleHtml()}
         <div class="nav-user">
           <span class="nav-user-name">${escapeHtml(user.full_name)}</span>
           <span class="role-pill">${escapeHtml(formatRole(user.role, user))}</span>
@@ -104,6 +159,7 @@ function renderNavbar(user) {
     `
     : `
       <div class="nav-right">
+        ${createThemeToggleHtml()}
         <a class="btn btn-secondary btn-sm" href="login.html">Login</a>
         <a class="btn btn-primary btn-sm" href="register.html">Register</a>
       </div>
@@ -121,6 +177,8 @@ function renderNavbar(user) {
       </div>
     </nav>
   `;
+
+  bindThemeToggles(root);
 
   const logoutBtn = document.getElementById("logout-btn");
   if (logoutBtn) {
