@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40" role="img" aria-label="CampusFix logo">
-  <rect width="40" height="40" rx="10" fill="#c2410c"/>
-  <path d="M20 8L8 17h3v13h18V17h3L20 8z" fill="none" stroke="#fff7ed" stroke-width="2.4" stroke-linejoin="round"/>
-  <path d="M16.5 24l2.5 2.5 5-5.5" fill="none" stroke="#fde68a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect width="40" height="40" rx="10" fill="#2563eb"/>
+  <path d="M20 8L8 17h3v13h18V17h3L20 8z" fill="none" stroke="#eff6ff" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M16.5 24l2.5 2.5 5-5.5" fill="none" stroke="#7dd3fc" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
